@@ -382,6 +382,56 @@
       .color-btn { padding: 11px 4px; font-size: 13px; }
     }
 
+    /* Анализ истории и подсказки */
+    .insight-last {
+      display: flex; gap: 12px; align-items: center; flex-wrap: wrap;
+      background: #14322a; border: 1px solid #2f6b4f; border-radius: 12px;
+      padding: 12px; margin-bottom: 12px;
+    }
+    .insight-last .big {
+      width: 62px; height: 62px; border-radius: 14px; display: flex;
+      align-items: center; justify-content: center; font-size: 29px; font-weight: 900;
+      border: 1px solid rgba(255,255,255,.22); flex: 0 0 auto;
+    }
+    .insight-last .big.red { background: #c93a3a; }
+    .insight-last .big.black { background: #22282c; }
+    .insight-last .big.zero { background: #2a9a60; }
+    .insight-last .props { font-size: 13px; color: var(--muted); line-height: 1.6; }
+    .insight-last .props b { color: #eaf7ef; }
+    .insight-title {
+      font-size: 12px; font-weight: 800; color: var(--gold); margin: 16px 0 8px;
+      text-transform: uppercase; letter-spacing: .6px;
+    }
+    .nums-map { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 6px; }
+    .nm {
+      border-radius: 8px; padding: 4px 3px 5px; text-align: center;
+      font-size: 12px; line-height: 1.15; background: #1b2427;
+      border: 1px solid rgba(255,255,255,.12);
+    }
+    .nm.red { background: #3d1f1e; }
+    .nm.zero { background: #123a29; }
+    .nm .nm-n { font-weight: 800; font-size: 13px; }
+    .nm .nm-c { color: var(--muted); font-size: 11px; }
+    .nm .nm-bar { height: 4px; border-radius: 3px; background: rgba(255,255,255,.14); margin-top: 3px; overflow: hidden; }
+    .nm .nm-bar i { display: block; height: 100%; background: #4fd18b; }
+    .nm.hot { box-shadow: 0 0 0 2px #4fd18b inset; }
+    .betlist { display: grid; gap: 8px; }
+    .betrow {
+      display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 10px;
+      background: var(--panel2); border: 1px solid var(--line); font-size: 13px;
+    }
+    .betrow .bl { flex: 1 1 auto; font-weight: 600; }
+    .betrow .bs { flex: 0 0 auto; font-weight: 800; color: #a8f0c9; }
+    .betrow .be { flex: 0 0 auto; color: var(--muted); font-size: 12px; width: 76px; text-align: right; }
+    .betrow.best { border-color: #4fd18b; background: #14322a; }
+    .insight-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+    .insight-actions .btn { margin-top: 0; }
+    .mini-legend { font-size: 11px; color: var(--muted); margin-top: 8px; }
+    @media (max-width: 520px) {
+      .insight-actions { grid-template-columns: 1fr; }
+      .betrow .be { width: auto; }
+    }
+
   </style>
 </head>
 <body>
@@ -425,6 +475,11 @@
       <div class="hint" id="spinHint">Число 17 — чёрное.</div>
       <button class="btn" id="addSpinBtn">Добавить спин и посчитать</button>
       <div class="spin-result" id="spinResult" style="display:none;"></div>
+    </div>
+
+    <div class="card" style="margin-top:12px;">
+      <h2>Анализ спинов и куда ставить</h2>
+      <div id="insightBox"></div>
     </div>
 
     <div class="grid">
@@ -602,6 +657,9 @@
 (() => {
   const REDS = new Set([1,3,5,7,9,12,14,16,18,19,21,23,25,27,30,32,34,36]);
 
+  // Порядок секторов стандартного европейского колеса (по кругу).
+  const WHEEL_ORDER = [0,32,15,19,4,21,2,25,17,34,6,27,13,36,11,30,8,23,10,5,24,16,33,1,20,14,31,9,22,18,29,7,28,12,35,3,26];
+
   function wheelNumbers(wheel) {
     if (wheel === 'european') return { numbers: range(0, 36), zeros: new Set([0]) };
     if (wheel === 'american') return { numbers: range(0, 37), zeros: new Set([0, 37]) }; // 37 = 00
@@ -733,10 +791,156 @@
       `<div class="small" style="margin-top:6px;">EV стандартной ставки: ${fmtPct(ev, true)}. Следующий спин не зависит от этого.</div>`;
     el.style.display = 'block';
   }
+  function dozenOf(n) {
+    if (n >= 1 && n <= 12) return 1;
+    if (n >= 13 && n <= 24) return 2;
+    if (n >= 25 && n <= 36) return 3;
+    return 0;
+  }
+  function columnOf(n) {
+    return (n >= 1 && n <= 36) ? ((n - 1) % 3) + 1 : 0;
+  }
+  function neighborsOf(n, k) {
+    const i = WHEEL_ORDER.indexOf(n);
+    if (i < 0) return [];
+    const out = [];
+    for (let d = -k; d <= k; d++) out.push(WHEEL_ORDER[(i + d + WHEEL_ORDER.length) % WHEEL_ORDER.length]);
+    return out;
+  }
+  function signed(x) {
+    return (x > 0 ? '+' : '') + x.toFixed(2);
+  }
+  function applyBet(type, value) {
+    document.getElementById('betType').value = type;
+    if (type === 'custom') document.getElementById('customNums').value = value;
+    if (type === 'straight') document.getElementById('numberPick').value = value;
+    syncFields();
+    calculate();
+    const box = document.getElementById('whereBox');
+    if (box) box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+
+  function renderInsight() {
+    const box = document.getElementById('insightBox');
+    if (!box) return;
+    const h = state.history;
+    const total = h.length;
+    if (!total) {
+      box.innerHTML = '<div class="small">Добавь первый спин — здесь появится разбор последнего числа, частоты по числам и конкретные варианты ставок с шансами.</div>';
+      return;
+    }
+
+    const last = h[total - 1];
+    const n = last.n;
+    const nb = neighborsOf(n, 2);
+
+    const counts = new Map();
+    for (let i = 0; i <= 36; i++) counts.set(i, 0);
+    for (const s of h) if (counts.has(s.n)) counts.set(s.n, counts.get(s.n) + 1);
+
+    const exp = total / 37;
+    const list = [...counts.entries()];
+    const maxCount = Math.max(1, ...list.map(e => e[1]));
+    const hot = [...list].sort((a, b) => b[1] - a[1] || a[0] - b[0]).filter(e => e[1] > 0).slice(0, 5);
+    const zeros = list.filter(e => e[1] === 0).map(e => e[0]);
+
+    const cc = { red: 0, black: 0, zero: 0 };
+    const dc = [0, 0, 0, 0];
+    const kc = [0, 0, 0, 0];
+    for (const s of h) {
+      cc[s.color]++;
+      const d = dozenOf(s.n); if (d) dc[d]++;
+      const k = columnOf(s.n); if (k) kc[k]++;
+    }
+    const pct = (x) => fmtPct(x / total);
+
+    const hotText = hot.length
+      ? hot.map(([num, c]) => `<b>${nameOf(num)}</b> ${c}× (${signed(c - exp)})`).join(' · ')
+      : '—';
+    const coldText = zeros.length
+      ? zeros.slice(0, 8).map(nameOf).join(', ') + (zeros.length > 8 ? ` и ещё ${zeros.length - 8}` : '')
+      : 'таких нет';
+
+    let cells = '';
+    for (let i = 0; i <= 36; i++) {
+      const c = counts.get(i);
+      const cls = i === 0 ? 'zero' : (isRed(i) ? 'red' : 'black');
+      const mark = c >= Math.max(2, Math.ceil(exp)) ? ' hot' : '';
+      const w = Math.round((c / maxCount) * 100);
+      cells +=
+        `<div class="nm ${cls}${mark}">` +
+          `<div class="nm-n">${i}</div>` +
+          `<div class="nm-c">${c}×</div>` +
+          `<div class="nm-bar"><i style="width:${w}%"></i></div>` +
+        `</div>`;
+    }
+
+    const options = [
+      { k: 18, pay: 1, label: '18 номеров: красное/чёрное, чёт/нечет, 1–18 / 19–36' },
+      { k: 12, pay: 2, label: '12 номеров: дюжина или колонка' },
+      { k: 6, pay: 5, label: '6 номеров: две линии' },
+      { k: 5, pay: 6, label: '5 номеров: соседи последнего числа' },
+      { k: 4, pay: 8, label: '4 номера: каре' },
+      { k: 3, pay: 11, label: '3 номера: тройка' },
+      { k: 2, pay: 17, label: '2 номера: сплит' },
+      { k: 1, pay: 35, label: '1 номер: точное число' }
+    ];
+    const rows = options.map(o =>
+      `<div class="betrow${o.k === 18 ? ' best' : ''}">` +
+        `<span class="bl">${o.label}</span>` +
+        `<span class="bs">${fmtPct(o.k / 37)}</span>` +
+        `<span class="be">${o.pay}:1 · EV −2.70%</span>` +
+      `</div>`
+    ).join('');
+
+    const lastLine = n === 0
+      ? 'зеро · не входит в дюжины и колонки'
+      : `${n % 2 === 0 ? 'чётное' : 'нечётное'} · ${n <= 18 ? 'меньше (1–18)' : 'больше (19–36)'} · ${dozenOf(n)}-я дюжина · ${columnOf(n)}-я колонка`;
+
+    box.innerHTML = `
+      <div class="insight-last">
+        <div class="big ${last.color}">${nameOf(n)}</div>
+        <div class="props">
+          <div>Последний спин: <b>${nameOf(n)}</b> — ${colorName(last.color)}</div>
+          <div>${lastLine}</div>
+          <div>Соседи на колесе: <b>${nb.slice(1, 4).join(' · ')}</b> — 5 номеров, шанс ${fmtPct(5 / 37)}</div>
+        </div>
+      </div>
+
+      <div class="insight-title">Куда ставить: шанс за один спин</div>
+      <div class="betlist">${rows}</div>
+
+      <div class="insight-title">Цвета, дюжины и колонки за ${total} спинов</div>
+      <div class="stats">
+        <div class="stat"><div class="k">Красное / Чёрное / Зеро</div><div class="v" style="font-size:15px">${cc.red} / ${cc.black} / ${cc.zero}</div></div>
+        <div class="stat"><div class="k">Доли красного / чёрного / зеро</div><div class="v" style="font-size:15px">${pct(cc.red)} / ${pct(cc.black)} / ${pct(cc.zero)}</div></div>
+        <div class="stat"><div class="k">Дюжины 1 / 2 / 3</div><div class="v" style="font-size:15px">${dc[1]} / ${dc[2]} / ${dc[3]}</div></div>
+        <div class="stat"><div class="k">Колонки 1 / 2 / 3</div><div class="v" style="font-size:15px">${kc[1]} / ${kc[2]} / ${kc[3]}</div></div>
+      </div>
+      <div class="mini-legend">Ожидание: красное 48.65%, чёрное 48.65%, зеро 2.70%; каждая дюжина и колонка — 32.43%.</div>
+
+      <div class="insight-title">Частота чисел (0–36)</div>
+      <div class="nums-map">${cells}</div>
+      <div class="mini-legend">Ожидаемо на число: <b>${exp.toFixed(2)}</b> за ${total} спинов. Чаще всех: ${hotText}. Ни разу: ${coldText}.</div>
+
+      <div class="insight-actions">
+        <button class="btn secondary" id="insNeighbors" type="button">Ставка на соседей: ${nb.filter(x => x !== n).join(', ')}</button>
+        ${hot.length ? `<button class="btn secondary" id="insHot" type="button">Самое частое число: ${nameOf(hot[0][0])} (${hot[0][1]}×)</button>` : ''}
+      </div>
+      <div class="note">Это разбор истории, а не прогноз. Колесо не помнит прошлые спины: любое число — 2.70%, красное/чёрное — 48.65%, дюжина — 32.43%. EV любой ставки одинаковый: −2.70%.</div>
+    `;
+
+    const nbBtn = document.getElementById('insNeighbors');
+    if (nbBtn) nbBtn.addEventListener('click', () => applyBet('custom', nb.join(',')));
+    const hotBtn = document.getElementById('insHot');
+    if (hotBtn) hotBtn.addEventListener('click', () => applyBet('straight', String(hot[0][0])));
+  }
+
   function renderHistory() {
     const chipsEl = document.getElementById('historyChips');
     const statsEl = document.getElementById('historyStats');
     updateServerUI();
+    renderInsight();
     const h = state.history;
     if (!h.length) {
       chipsEl.innerHTML = '<span class="small">Пока нет спинов. Добавь первый выше.</span>';
