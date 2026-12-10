@@ -1,0 +1,1296 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Рулетка ROB RUN — 36 чисел + зеро</title>
+  <meta name="theme-color" content="#0f1a14">
+  <meta name="description" content="Калькулятор рулетки ROB RUN: 36 чисел и зеро (0–36), шансы, выплаты, EV и история спинов.">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Рулетка ROB RUN">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon-192.png" sizes="192x192" type="image/png">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <style>
+    :root {
+      --bg: #0f1a14;
+      --panel: #16261d;
+      --panel2: #1c3025;
+      --line: #2d4a3a;
+      --text: #eef7f1;
+      --muted: #a9c2b4;
+      --green: #1f8f5f;
+      --green2: #2fb67a;
+      --red: #d64545;
+      --black: #1f2528;
+      --gold: #f0c46c;
+      --zero: #2e9b5f;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+      background: linear-gradient(180deg, #0d1712 0%, #13241b 100%);
+      color: var(--text);
+      line-height: 1.35;
+      padding: 12px;
+      padding-bottom: 28px;
+    }
+    .wrap { max-width: 980px; margin: 0 auto; }
+    h1 { margin: 6px 0 4px; font-size: 24px; }
+    .sub { color: var(--muted); margin: 0 0 14px; font-size: 14px; }
+    .grid {
+      display: grid;
+      grid-template-columns: 1.1fr 0.9fr;
+      gap: 12px;
+    }
+    @media (max-width: 860px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 14px;
+    }
+    .card h2 {
+      margin: 0 0 10px;
+      font-size: 16px;
+      color: #dff3e8;
+    }
+    label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 4px; }
+    select, input, button {
+      width: 100%;
+      padding: 12px 12px;
+      border-radius: 10px;
+      border: 1px solid #3a5a49;
+      background: #102018;
+      color: var(--text);
+      font-size: 16px; /* prevents iOS zoom */
+    }
+    input[type="number"] { appearance: textfield; }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    @media (max-width: 520px) { .row { grid-template-columns: 1fr; } }
+    .field { margin-bottom: 10px; }
+    .btn {
+      background: linear-gradient(180deg, #2aa36e, #1f8459);
+      border: none;
+      color: #fff;
+      font-weight: 700;
+      cursor: pointer;
+      margin-top: 6px;
+      padding: 14px;
+    }
+    .btn:active { transform: translateY(1px); }
+    .hint { font-size: 12px; color: var(--muted); margin-top: 6px; }
+
+    /* Table layout */
+    .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    .felt {
+      min-width: 520px;
+      background: #1a6a45;
+      border: 2px solid #d7c38a;
+      border-radius: 12px;
+      padding: 10px;
+      user-select: none;
+    }
+    .felt-top {
+      display: grid;
+      grid-template-columns: 52px 1fr 52px;
+      gap: 6px;
+      align-items: stretch;
+    }
+    .zero-col {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .num-grid {
+      display: grid;
+      grid-template-columns: repeat(12, 1fr);
+      gap: 6px;
+    }
+    .cell {
+      min-height: 44px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 16px;
+      border: 2px solid rgba(255,255,255,0.25);
+      color: #fff;
+      position: relative;
+      cursor: pointer;
+      transition: transform .05s ease, box-shadow .1s ease;
+    }
+    .cell:active { transform: scale(0.98); }
+    .cell.red { background: #c93a3a; }
+    .cell.black { background: #22282c; }
+    .cell.zero { background: #2a9a60; min-height: 94px; font-size: 18px; }
+    .cell.sel {
+      box-shadow: 0 0 0 3px #ffe27a, 0 0 18px rgba(255,226,122,0.75);
+      border-color: #ffe27a;
+      z-index: 2;
+    }
+    .cell.sel::after {
+      content: "●";
+      position: absolute;
+      top: 2px;
+      right: 5px;
+      font-size: 10px;
+      color: #ffe27a;
+    }
+    .dozens {
+      display: grid;
+      grid-template-columns: 52px repeat(3, 1fr) 52px;
+      gap: 6px;
+      margin-top: 6px;
+      min-width: 520px;
+    }
+    .outside {
+      display: grid;
+      grid-template-columns: 52px repeat(6, 1fr) 52px;
+      gap: 6px;
+      margin-top: 6px;
+      min-width: 520px;
+    }
+    .bet-cell {
+      background: #1f7a52;
+      border: 2px solid rgba(255,255,255,0.25);
+      color: #fff;
+      border-radius: 8px;
+      min-height: 44px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 14px;
+      text-align: center;
+      padding: 6px;
+      cursor: pointer;
+    }
+    .bet-cell.sel {
+      box-shadow: 0 0 0 3px #ffe27a, 0 0 18px rgba(255,226,122,0.65);
+      border-color: #ffe27a;
+      background: #279463;
+    }
+    .bet-cell.red { background: #c93a3a; }
+    .bet-cell.black { background: #22282c; }
+    .spacer { visibility: hidden; }
+
+    .stats {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    @media (max-width: 520px) { .stats { grid-template-columns: 1fr; } }
+    .stat {
+      background: var(--panel2);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+    .stat .k { font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+    .stat .v { font-size: 20px; font-weight: 700; }
+    .stat .v.good { color: #7ee0a8; }
+    .stat .v.bad { color: #ff9b9b; }
+    .stat .v.warn { color: var(--gold); }
+
+    .odds-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+    @media (max-width: 620px) { .odds-grid { grid-template-columns: 1fr 1fr; } }
+    @media (max-width: 380px) { .odds-grid { grid-template-columns: 1fr; } }
+    .odd {
+      background: var(--panel2);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 9px 10px;
+      text-align: center;
+    }
+    .odd .lbl { display: block; font-size: 12px; color: var(--muted); }
+    .odd .val { display: block; font-size: 19px; font-weight: 800; color: #a8f0c9; line-height: 1.2; }
+    .odd .sub { display: block; font-size: 11px; color: var(--muted); }
+    .big-where {
+      margin-top: 10px;
+      padding: 12px;
+      border-radius: 10px;
+      background: #143828;
+      border: 1px solid #3f7a5f;
+    }
+    .big-where .title { color: #bfe6d2; font-size: 13px; margin-bottom: 4px; }
+    .big-where .main { font-size: 20px; font-weight: 800; color: #ffe27a; }
+    .big-where .nums { margin-top: 6px; color: #d7ece2; font-size: 14px; word-break: break-word; }
+    .note {
+      margin-top: 12px;
+      font-size: 12px;
+      color: #b8ccbf;
+      background: #12231a;
+      border: 1px solid #2a4437;
+      padding: 10px 12px;
+      border-radius: 10px;
+    }
+    .small { font-size: 12px; color: var(--muted); }
+    .pill {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 12px;
+      background: #264235;
+      color: #d7eee3;
+      margin-left: 6px;
+      vertical-align: middle;
+    }
+    details { margin-top: 10px; }
+    summary { cursor: pointer; color: #cfe7da; font-size: 14px; }
+    .sim-grid { margin-top: 10px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    @media (max-width: 520px) { .sim-grid { grid-template-columns: 1fr; } }
+    .footer { margin-top: 14px; color: #9fb7a9; font-size: 12px; text-align: center; line-height: 1.5; }
+
+    /* Установка как приложение */
+    .install-bar {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      margin: 0 0 12px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: linear-gradient(180deg, #1b3a2b, #142a20);
+      border: 1px solid #3f7a5f;
+    }
+    .install-bar .txt { font-size: 13px; color: #d7eee3; flex: 1 1 220px; }
+    .install-bar .txt b { color: #ffe27a; }
+    .install-btn {
+      flex: 0 0 auto;
+      width: auto;
+      padding: 11px 16px;
+      margin: 0;
+      font-size: 14px;
+      border-radius: 10px;
+      background: linear-gradient(180deg, #ffd978, #f0c46c);
+      color: #1a241d;
+      font-weight: 800;
+      border: none;
+    }
+    .install-btn:active { transform: translateY(1px); }
+    .hidden { display: none !important; }
+
+    /* Сервер и быстрый ввод спина */
+    .server-box {
+      display: flex;
+      gap: 10px;
+      align-items: flex-end;
+      flex-wrap: wrap;
+    }
+    .server-box .field { flex: 1 1 220px; margin-bottom: 0; }
+    .badge {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: #264235;
+      color: #d7eee3;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: .03em;
+    }
+    .server-note {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 8px;
+      line-height: 1.4;
+    }
+    .wheel-info {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 12px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: #102018;
+      border: 1px solid #3a5a49;
+      font-size: 13px;
+      color: #cfe7da;
+    }
+    .color-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+    .color-btn {
+      padding: 12px 8px;
+      border-radius: 10px;
+      border: 2px solid #3a5a49;
+      background: #102018;
+      color: var(--text);
+      font-weight: 700;
+      font-size: 14px;
+      cursor: pointer;
+    }
+    .color-btn.red { border-color: #c93a3a; }
+    .color-btn.black { border-color: #5b6469; }
+    .color-btn.zero { border-color: #2a9a60; }
+    .color-btn.active {
+      box-shadow: 0 0 0 3px #ffe27a, 0 0 16px rgba(255,226,122,.45);
+      border-color: #ffe27a;
+    }
+    .history-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      margin: 8px 0 12px;
+    }
+    .chip {
+      min-width: 40px;
+      height: 40px;
+      padding: 0 8px;
+      border-radius: 10px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 15px;
+      border: 1px solid rgba(255,255,255,.18);
+    }
+    .chip.red { background: #c93a3a; }
+    .chip.black { background: #22282c; }
+    .chip.zero { background: #2a9a60; }
+    .spin-result {
+      margin-top: 10px;
+      padding: 12px;
+      border-radius: 10px;
+      background: #143828;
+      border: 1px solid #3f7a5f;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+    .spin-result b { color: #ffe27a; }
+    .btn.secondary {
+      background: transparent;
+      border: 1px solid #3a5a49;
+      color: #cfe7da;
+      font-weight: 600;
+      margin-top: 10px;
+    }
+    @media (max-width: 520px) {
+      .server-box { flex-direction: column; align-items: stretch; }
+      .color-btn { padding: 11px 4px; font-size: 13px; }
+    }
+
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <h1>Рулетка ROB RUN <span class="pill" id="appPill">36 + зеро</span></h1>
+    <p class="sub">Сервер <span class="badge" id="serverBadge">EU-05944</span> · введи число и цвет — калькулятор посчитает шансы и запишет спин в историю.</p>
+
+    <div class="install-bar hidden" id="installBar">
+      <div class="txt"><b>Установи как приложение.</b> Иконка на главном экране, открывается без браузера и работает офлайн.</div>
+      <button class="install-btn" id="installBtn" type="button">Установить</button>
+    </div>
+
+    <div class="card" style="margin-bottom:12px;">
+      <h2>Сервер и быстрый спин</h2>
+      <div class="server-box">
+        <div class="field">
+          <label for="server">Сервер ROB RUN</label>
+          <input id="server" type="text" value="EU-05944" autocomplete="off" spellcheck="false" placeholder="EU-05944">
+        </div>
+        <div class="field" style="flex:0 0 auto;">
+          <label>Текущий</label>
+          <div class="badge" id="serverBadge2">EU-05944</div>
+        </div>
+      </div>
+      <div class="server-note">ID сервера сохраняется в браузере и не влияет на вероятности. История спинов ведётся отдельно для каждого сервера.</div>
+
+      <div class="row" style="margin-top:12px;">
+        <div class="field">
+          <label for="spinNumber">Число, которое выпало (0–36)</label>
+          <input id="spinNumber" type="number" inputmode="numeric" min="0" max="36" step="1" value="17">
+        </div>
+        <div class="field">
+          <label>Цвет</label>
+          <div class="color-row" id="colorRow">
+            <button type="button" class="color-btn red" data-color="red">Красное</button>
+            <button type="button" class="color-btn black" data-color="black">Чёрное</button>
+            <button type="button" class="color-btn zero" data-color="zero">Зеро</button>
+          </div>
+        </div>
+      </div>
+      <div class="hint" id="spinHint">Число 17 — чёрное.</div>
+      <button class="btn" id="addSpinBtn">Добавить спин и посчитать</button>
+      <div class="spin-result" id="spinResult" style="display:none;"></div>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <h2>1. Настройка ставки</h2>
+
+        <div class="wheel-info">
+          <span class="badge">ROB RUN</span>
+          <span>36 чисел + зеро · 0–36 · 37 секторов</span>
+        </div>
+        <input type="hidden" id="wheel" value="european">
+
+        <div class="field">
+          <label for="betType">Тип ставки (куда ставить)</label>
+          <select id="betType">
+            <option value="red">Красное</option>
+            <option value="black">Чёрное</option>
+            <option value="even">Чётное</option>
+            <option value="odd">Нечётное</option>
+            <option value="low">Меньше (1–18)</option>
+            <option value="high">Больше (19–36)</option>
+            <option value="dozen1">1-я дюжина (1–12)</option>
+            <option value="dozen2">2-я дюжина (13–24)</option>
+            <option value="dozen3">3-я дюжина (25–36)</option>
+            <option value="col1">1-я колонка (1,4,7,...,34)</option>
+            <option value="col2">2-я колонка (2,5,8,...,35)</option>
+            <option value="col3">3-я колонка (3,6,9,...,36)</option>
+            <option value="straight">Одно число</option>
+            <option value="custom">Свои номера (через запятую)</option>
+          </select>
+        </div>
+
+        <div class="row">
+          <div class="field" id="numberField" style="display:none;">
+            <label for="numberPick">Число (для ставки на одно число)</label>
+            <input id="numberPick" type="number" min="0" max="36" value="17">
+            <div class="hint" id="numberHint">0 — зеро. Можно нажать прямо на число на столе.</div>
+          </div>
+          <div class="field" id="customField" style="display:none;">
+            <label for="customNums">Номера (например: 1,2,3 или 17)</label>
+            <input id="customNums" type="text" value="17" placeholder="17 или 1,2,3">
+            <div class="hint">Номера через запятую, от 0 до 36.</div>
+          </div>
+        </div>
+
+        <div class="row">
+          <div class="field">
+            <label for="amount">Размер ставки</label>
+            <input id="amount" type="number" min="1" step="1" value="10">
+          </div>
+          <div class="field">
+            <label for="bankroll">Банкролл</label>
+            <input id="bankroll" type="number" min="1" step="1" value="1000">
+          </div>
+        </div>
+
+        <details>
+          <summary>Настройки симуляции (необязательно)</summary>
+          <div class="sim-grid">
+            <div class="field">
+              <label for="spins">Спинов за сессию</label>
+              <input id="spins" type="number" min="1" step="1" value="100">
+            </div>
+            <div class="field">
+              <label for="sessions">Количество сессий</label>
+              <input id="sessions" type="number" min="100" step="100" value="5000">
+            </div>
+            <div class="field">
+              <label for="strategy">Стратегия</label>
+              <select id="strategy">
+                <option value="flat" selected>Флэт (одинаковая ставка)</option>
+                <option value="martingale">Мартингейл (удвоение после проигрыша)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="stopLoss">Стоп-лосс (% банкролла, 0 = нет)</label>
+              <input id="stopLoss" type="number" min="0" max="99" step="1" value="0">
+            </div>
+          </div>
+          <div class="field">
+            <label style="display:flex; gap:10px; align-items:center; color:var(--text); margin-top:4px;">
+              <input id="laPartage" type="checkbox" style="width:22px; height:22px; margin:0;">
+              La Partage (на равных шансах при зеро возвращается половина)
+            </label>
+          </div>
+        </details>
+
+        <button class="btn" id="calcBtn">Посчитать и показать куда ставить</button>
+        <div class="hint">Подсказка: можно нажимать прямо на числа на столе, чтобы выбрать ставку на число.</div>
+      </div>
+
+      <div class="card">
+        <h2>2. Куда ставить</h2>
+        <div class="table-wrap">
+          <div class="felt" id="felt">
+            <div class="felt-top">
+              <div class="zero-col" id="zeroCol"></div>
+              <div class="num-grid" id="numGrid"></div>
+              <div class="zero-col" id="colBets"></div>
+            </div>
+          </div>
+          <div class="dozens" id="dozensRow"></div>
+          <div class="outside" id="outsideRow"></div>
+        </div>
+
+        <div class="big-where" id="whereBox">
+          <div class="title">Твоя ставка</div>
+          <div class="main" id="whereMain">—</div>
+          <div class="nums" id="whereNums"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:12px;">
+      <h2>История спинов <span class="badge" id="historyServerBadge">EU-05944</span></h2>
+      <div class="history-chips" id="historyChips"></div>
+      <div class="stats" id="historyStats"></div>
+      <button class="btn secondary" id="clearHistoryBtn">Очистить историю сервера</button>
+      <div class="note">Прошлые спины не влияют на следующий. Это статистика, а не прогноз.</div>
+    </div>
+
+    <div class="card" style="margin-top:12px;">
+      <h2>Шансы на следующий спин</h2>
+      <div class="odds-grid">
+        <div class="odd"><span class="lbl">Красное</span><span class="val">48.65%</span><span class="sub">18 из 37</span></div>
+        <div class="odd"><span class="lbl">Чёрное</span><span class="val">48.65%</span><span class="sub">18 из 37</span></div>
+        <div class="odd"><span class="lbl">Зеро</span><span class="val">2.70%</span><span class="sub">1 из 37</span></div>
+        <div class="odd"><span class="lbl">Одно число</span><span class="val">2.70%</span><span class="sub">1 из 37</span></div>
+        <div class="odd"><span class="lbl">Дюжина</span><span class="val">32.43%</span><span class="sub">12 из 37</span></div>
+        <div class="odd"><span class="lbl">Колонка</span><span class="val">32.43%</span><span class="sub">12 из 37</span></div>
+      </div>
+      <div class="note">Каждый спин независим: прошлые числа не повышают и не понижают шанс следующего. Калькулятор показывает математику, а не прогноз.</div>
+    </div>
+
+    <div class="card" style="margin-top:12px;">
+      <h2>3. Результат</h2>
+      <div class="stats">
+        <div class="stat">
+          <div class="k">Шанс выигрыша за 1 спин</div>
+          <div class="v" id="statChance">—</div>
+        </div>
+        <div class="stat">
+          <div class="k">Выплата (если попадёт)</div>
+          <div class="v" id="statPayout">—</div>
+        </div>
+        <div class="stat">
+          <div class="k">Математическое ожидание (EV)</div>
+          <div class="v" id="statEv">—</div>
+        </div>
+        <div class="stat">
+          <div class="k">Преимущество казино</div>
+          <div class="v bad" id="statHouse">—</div>
+        </div>
+        <div class="stat">
+          <div class="k">Средний остаток после сессии</div>
+          <div class="v" id="statAvg">—</div>
+        </div>
+        <div class="stat">
+          <div class="k">Шанс закончить в плюсе / обнулиться</div>
+          <div class="v" id="statProb">—</div>
+        </div>
+      </div>
+      <div class="note" id="noteBox">
+        Это математическая модель, а не способ обыграть казино. Точный ГСЧ ROB RUN на сервере и не предсказывается.
+      </div>
+    </div>
+
+    <div class="footer">
+      ROB RUN: 36 чисел + зеро (0–36), 37 секторов. Выплаты стандартные: 35:1 за число, 17:1 за пару, 11:1 за тройку, 8:1 за 4 номера, 5:1 за 6, 2:1 за дюжину/колонку, 1:1 за равные шансы.<br>
+      Это калькулятор вероятностей, а не прогноз: серверный ГСЧ не предсказывается.
+    </div>
+  </main>
+
+<script>
+(() => {
+  const REDS = new Set([1,3,5,7,9,12,14,16,18,19,21,23,25,27,30,32,34,36]);
+
+  function wheelNumbers(wheel) {
+    if (wheel === 'european') return { numbers: range(0, 36), zeros: new Set([0]) };
+    if (wheel === 'american') return { numbers: range(0, 37), zeros: new Set([0, 37]) }; // 37 = 00
+    if (wheel === 'nozero') return { numbers: range(1, 36), zeros: new Set() };
+    throw new Error('Unknown wheel');
+  }
+  function range(a,b){ const out=[]; for(let i=a;i<=b;i++) out.push(i); return out; }
+  function isRed(n){ return REDS.has(n); }
+  function nameOf(n){ return n === 37 ? '00' : String(n); }
+
+  const SERVER_KEY = 'robrun_server_v1';
+  const HISTORY_PREFIX = 'robrun_history_v1_';
+  const state = { history: [], selectedColor: 'red' };
+
+  function colorOf(n) {
+    if (n === 0 || n === 37) return 'zero';
+    return isRed(n) ? 'red' : 'black';
+  }
+  function colorName(c) {
+    return c === 'red' ? 'красное' : c === 'black' ? 'чёрное' : 'зеро';
+  }
+  function currentServer() {
+    const el = document.getElementById('server');
+    const value = el ? el.value.trim().toUpperCase() : '';
+    return value || 'EU-05944';
+  }
+  function historyKey(server) {
+    return HISTORY_PREFIX + server.replace(/[^A-Z0-9_-]/g, '_');
+  }
+  function saveServer() {
+    try { localStorage.setItem(SERVER_KEY, currentServer()); } catch (e) {}
+  }
+  function loadServer() {
+    try {
+      const saved = localStorage.getItem(SERVER_KEY);
+      if (saved) document.getElementById('server').value = saved;
+    } catch (e) {}
+  }
+  function loadHistory() {
+    state.history = [];
+    try {
+      const raw = localStorage.getItem(historyKey(currentServer()));
+      if (!raw) return;
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        state.history = parsed
+          .filter(x => x && Number.isInteger(x.n) && ['red', 'black', 'zero'].includes(x.color))
+          .slice(-500);
+      }
+    } catch (e) { state.history = []; }
+  }
+  function saveHistory() {
+    try {
+      localStorage.setItem(historyKey(currentServer()), JSON.stringify(state.history));
+    } catch (e) {}
+  }
+  function updateServerUI() {
+    const s = currentServer();
+    ['serverBadge', 'serverBadge2', 'historyServerBadge'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = s;
+    });
+  }
+  function updateColorButtons() {
+    document.querySelectorAll('#colorRow .color-btn').forEach(b => {
+      b.classList.toggle('active', b.dataset.color === state.selectedColor);
+    });
+  }
+  function setSpinHint(text, bad) {
+    const hint = document.getElementById('spinHint');
+    hint.textContent = text;
+    hint.style.color = bad ? '#ff9b9b' : '';
+  }
+  function syncSpinColor() {
+    const el = document.getElementById('spinNumber');
+    const n = parseInt(el.value, 10);
+    if (!Number.isFinite(n)) {
+      setSpinHint('Введи число.', true);
+      return;
+    }
+    const min = parseInt(el.min, 10);
+    const max = parseInt(el.max, 10);
+    if (n < min || n > max) {
+      setSpinHint(`Для этого колеса число от ${min} до ${max}.`, true);
+      return;
+    }
+    const c = colorOf(n);
+    state.selectedColor = c;
+    updateColorButtons();
+    setSpinHint(`Число ${nameOf(n)} — ${colorName(c)}.`, false);
+  }
+  function syncSpinLimits() {
+    const wheel = document.getElementById('wheel').value;
+    const el = document.getElementById('spinNumber');
+    let min = 0, max = 36;
+    if (wheel === 'american') { min = 0; max = 37; }
+    else if (wheel === 'nozero') { min = 1; max = 36; }
+    el.min = min;
+    el.max = max;
+    let v = parseInt(el.value, 10);
+    if (!Number.isFinite(v)) v = 17;
+    v = Math.max(min, Math.min(max, v));
+    el.value = v;
+    syncSpinColor();
+  }
+  function winningBets(n) {
+    if (n === 37) return ['Зеро 00'];
+    if (n === 0) return ['Зеро 0'];
+    const out = [`Число ${n}`, colorName(colorOf(n))];
+    out.push(n % 2 === 0 ? 'Чётное' : 'Нечётное');
+    out.push(n <= 18 ? 'Меньше (1–18)' : 'Больше (19–36)');
+    if (n <= 12) out.push('1-я дюжина');
+    else if (n <= 24) out.push('2-я дюжина');
+    else out.push('3-я дюжина');
+    out.push(`${((n - 1) % 3) + 1}-я колонка`);
+    return out;
+  }
+  function renderSpinResult(entry) {
+    const el = document.getElementById('spinResult');
+    const wheel = document.getElementById('wheel').value;
+    const pockets = wheelNumbers(wheel).numbers.length;
+    const colorNumbers = entry.color === 'zero' ? 1 : 18;
+    const ev = 36 / pockets - 1;
+    el.innerHTML =
+      `<div><b>${nameOf(entry.n)}</b> — ${colorName(entry.color)}.</div>` +
+      `<div style="margin-top:6px;">Шанс на это число: <b>${fmtPct(1 / pockets)}</b> (1 из ${pockets}).</div>` +
+      `<div>Шанс на этот цвет: <b>${fmtPct(colorNumbers / pockets)}</b> (${colorNumbers} из ${pockets}).</div>` +
+      `<div style="margin-top:6px;">Выигрывают: <b>${winningBets(entry.n).join(', ')}</b>.</div>` +
+      `<div class="small" style="margin-top:6px;">EV стандартной ставки: ${fmtPct(ev, true)}. Следующий спин не зависит от этого.</div>`;
+    el.style.display = 'block';
+  }
+  function renderHistory() {
+    const chipsEl = document.getElementById('historyChips');
+    const statsEl = document.getElementById('historyStats');
+    updateServerUI();
+    const h = state.history;
+    if (!h.length) {
+      chipsEl.innerHTML = '<span class="small">Пока нет спинов. Добавь первый выше.</span>';
+      statsEl.innerHTML = '';
+      return;
+    }
+
+    const last = h.slice(-20).reverse();
+    chipsEl.innerHTML = last.map(s =>
+      `<span class="chip ${s.color}" title="${nameOf(s.n)} — ${colorName(s.color)}">${nameOf(s.n)}</span>`
+    ).join('');
+
+    const total = h.length;
+    const counts = { red: 0, black: 0, zero: 0 };
+    for (const s of h) counts[s.color]++;
+
+    let streak = 0;
+    const lastColor = h[h.length - 1].color;
+    for (let i = h.length - 1; i >= 0 && h[i].color === lastColor; i--) streak++;
+
+    let longest = 0, cur = 0, prev = null;
+    for (const s of h) {
+      if (s.color === prev) cur++; else { cur = 1; prev = s.color; }
+      if (cur > longest) longest = cur;
+    }
+
+    const map = new Map();
+    for (const s of h) map.set(s.n, (map.get(s.n) || 0) + 1);
+    const top = [...map.entries()].sort((a, b) => b[1] - a[1] || a[0] - b[0]).slice(0, 5);
+
+    statsEl.innerHTML = `
+      <div class="stat"><div class="k">Всего спинов</div><div class="v">${total}</div></div>
+      <div class="stat"><div class="k">Красное / Чёрное / Зеро</div><div class="v" style="font-size:15px">${counts.red} / ${counts.black} / ${counts.zero}</div></div>
+      <div class="stat"><div class="k">Доля красного / чёрного / зеро</div><div class="v" style="font-size:15px">${fmtPct(counts.red / total)} / ${fmtPct(counts.black / total)} / ${fmtPct(counts.zero / total)}</div></div>
+      <div class="stat"><div class="k">Текущая серия</div><div class="v">${streak} · ${colorName(lastColor)}</div></div>
+      <div class="stat"><div class="k">Максимальная серия</div><div class="v">${longest}</div></div>
+      <div class="stat"><div class="k">Частые числа</div><div class="v" style="font-size:14px">${top.map(([n, c]) => `${nameOf(n)}×${c}`).join(', ')}</div></div>
+    `;
+  }
+  function addSpin() {
+    const el = document.getElementById('spinNumber');
+    const n = parseInt(el.value, 10);
+    const min = parseInt(el.min, 10);
+    const max = parseInt(el.max, 10);
+    if (!Number.isFinite(n) || n < min || n > max) {
+      setSpinHint(`Введи число от ${min} до ${max}.`, true);
+      return;
+    }
+    const actual = colorOf(n);
+    state.selectedColor = actual;
+    updateColorButtons();
+    setSpinHint(`Число ${nameOf(n)} — ${colorName(actual)}.`, false);
+    const entry = { n, color: actual, t: Date.now() };
+    state.history.push(entry);
+    if (state.history.length > 500) state.history = state.history.slice(-500);
+    saveHistory();
+    renderHistory();
+    renderSpinResult(entry);
+    document.getElementById('spinResult').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  function namedBets() {
+    return {
+      red: new Set([...REDS]),
+      black: new Set(range(1,36).filter(n => !REDS.has(n))),
+      even: new Set(range(1,36).filter(n => n % 2 === 0)),
+      odd: new Set(range(1,36).filter(n => n % 2 === 1)),
+      low: new Set(range(1,18)),
+      high: new Set(range(19,36)),
+      dozen1: new Set(range(1,12)),
+      dozen2: new Set(range(13,24)),
+      dozen3: new Set(range(25,36)),
+      col1: new Set(range(1,36).filter(n => n % 3 === 1)),
+      col2: new Set(range(1,36).filter(n => n % 3 === 2)),
+      col3: new Set(range(1,36).filter(n => n % 3 === 0)),
+    };
+  }
+
+  const PAYOUTS = {1:35,2:17,3:11,4:8,5:6,6:5,12:2,18:1};
+
+  function getBet() {
+    const wheel = document.getElementById('wheel').value;
+    const type = document.getElementById('betType').value;
+    const { numbers, zeros } = wheelNumbers(wheel);
+    const valid = new Set(numbers);
+    const bets = namedBets();
+    let betNumbers;
+    let label;
+
+    if (bets[type]) {
+      betNumbers = new Set([...bets[type]].filter(n => valid.has(n)));
+      const labels = {
+        red:'Красное', black:'Чёрное', even:'Чётное', odd:'Нечётное', low:'Меньше (1–18)', high:'Больше (19–36)',
+        dozen1:'1-я дюжина (1–12)', dozen2:'2-я дюжина (13–24)', dozen3:'3-я дюжина (25–36)',
+        col1:'1-я колонка', col2:'2-я колонка', col3:'3-я колонка'
+      };
+      label = labels[type];
+    } else if (type === 'straight') {
+      let v = parseInt(document.getElementById('numberPick').value, 10);
+      if (Number.isNaN(v)) v = 0;
+      if (!valid.has(v)) {
+        // clamp to valid
+        v = valid.has(0) ? 0 : 1;
+        document.getElementById('numberPick').value = v;
+      }
+      betNumbers = new Set([v]);
+      label = 'Одно число: ' + nameOf(v);
+    } else if (type === 'custom') {
+      const raw = document.getElementById('customNums').value.trim();
+      const parts = raw.split(',').map(s => s.trim()).filter(Boolean);
+      betNumbers = new Set();
+      for (const p of parts) {
+        const n = (p === '00') ? 37 : parseInt(p, 10);
+        if (Number.isNaN(n) || !valid.has(n)) {
+          return { error: `Номер "${p}" не подходит для этого колеса.` };
+        }
+        betNumbers.add(n);
+      }
+      if (betNumbers.size === 0) return { error: 'Укажи хотя бы один номер.' };
+      label = 'Свои номера';
+    } else {
+      return { error: 'Неизвестный тип ставки.' };
+    }
+
+    const payout = PAYOUTS[betNumbers.size];
+    if (payout === undefined) {
+      return { error: `Для ${betNumbers.size} номеров нет стандартной выплаты. Поддерживаются размеры: ${Object.keys(PAYOUTS).join(', ')}.` };
+    }
+
+    return { wheel, type, numbers, zeros, betNumbers, payout, label };
+  }
+
+  function evPerUnit(k, payout, pockets) {
+    return (k / pockets) * payout - (pockets - k) / pockets;
+  }
+  function evLaPartage(k, payout, pockets, zeros) {
+    return (k / pockets) * payout + (zeros / pockets) * (-0.5) + ((pockets - k - zeros) / pockets) * (-1.0);
+  }
+
+  function fmtPct(x, sign=false) {
+    const v = (x * 100);
+    const s = (sign && v > 0 ? '+' : '') + v.toFixed(2) + '%';
+    return s;
+  }
+  function fmtMoney(x) {
+    return Number(x).toLocaleString('ru-RU', {maximumFractionDigits: 2, minimumFractionDigits: 2});
+  }
+
+  // Render table
+  function renderTable() {
+    const wheel = document.getElementById('wheel').value;
+    const { numbers, zeros } = wheelNumbers(wheel);
+    const zeroCol = document.getElementById('zeroCol');
+    const numGrid = document.getElementById('numGrid');
+    const colBets = document.getElementById('colBets');
+    const dozensRow = document.getElementById('dozensRow');
+    const outsideRow = document.getElementById('outsideRow');
+    zeroCol.innerHTML = '';
+    numGrid.innerHTML = '';
+    colBets.innerHTML = '';
+    dozensRow.innerHTML = '';
+    outsideRow.innerHTML = '';
+
+    // Zero column
+    const has0 = zeros.has(0);
+    const has00 = zeros.has(37);
+    if (has0) {
+      const z0 = document.createElement('div');
+      z0.className = 'cell zero';
+      z0.textContent = '0';
+      z0.dataset.num = '0';
+      z0.style.minHeight = has00 ? '44px' : '144px';
+      zeroCol.appendChild(z0);
+      if (has00) {
+        const z00 = document.createElement('div');
+        z00.className = 'cell zero';
+        z00.textContent = '00';
+        z00.dataset.num = '37';
+        z00.style.minHeight = '44px';
+        zeroCol.appendChild(z00);
+        const filler = document.createElement('div');
+        filler.style.flex = '1';
+        zeroCol.appendChild(filler);
+      }
+    } else {
+      // no-zero wheel: show a disabled placeholder so layout stays aligned
+      const z0 = document.createElement('div');
+      z0.className = 'cell zero';
+      z0.textContent = '—';
+      z0.style.minHeight = '144px';
+      z0.style.opacity = '0.35';
+      z0.style.cursor = 'default';
+      z0.title = 'На этом колесе зеро нет';
+      zeroCol.appendChild(z0);
+    }
+
+    // Number grid: roulette layout rows are 3,2,1 top-to-bottom in each column (1-2-3, 4-5-6, ...)
+    const rows = [3,2,1];
+    for (const r of rows) {
+      for (let col = 0; col < 12; col++) {
+        const n = col * 3 + r; // 3,6,9,...,36 / 2,5,...,35 / 1,4,...,34
+        const cell = document.createElement('div');
+        cell.className = 'cell ' + (isRed(n) ? 'red' : 'black');
+        cell.textContent = String(n);
+        cell.dataset.num = String(n);
+        numGrid.appendChild(cell);
+      }
+    }
+
+    // Column bets on the right (2:1) correspond to rows 3,2,1 => col3,col2,col1
+    const colMap = [
+      {label:'2:1', type:'col3'},
+      {label:'2:1', type:'col2'},
+      {label:'2:1', type:'col1'},
+    ];
+    for (const c of colMap) {
+      const b = document.createElement('div');
+      b.className = 'bet-cell';
+      b.textContent = c.label;
+      b.dataset.bet = c.type;
+      b.title = c.type;
+      b.style.minHeight = '44px';
+      colBets.appendChild(b);
+    }
+
+    // Dozens row
+    const spacerL = document.createElement('div'); spacerL.className='spacer'; dozensRow.appendChild(spacerL);
+    [['1-я 12','dozen1'],['2-я 12','dozen2'],['3-я 12','dozen3']].forEach(([t, type]) => {
+      const b = document.createElement('div');
+      b.className = 'bet-cell';
+      b.textContent = t;
+      b.dataset.bet = type;
+      dozensRow.appendChild(b);
+    });
+    const spacerR = document.createElement('div'); spacerR.className='spacer'; dozensRow.appendChild(spacerR);
+
+    // Outside row
+    const spacerL2 = document.createElement('div'); spacerL2.className='spacer'; outsideRow.appendChild(spacerL2);
+    const outs = [
+      ['1-18','low',''], ['ЧЁТ','even',''], ['КРАСН','red','red'],
+      ['ЧЁРН','black','black'], ['НЕЧЁТ','odd',''], ['19-36','high','']
+    ];
+    outs.forEach(([t,type,cls]) => {
+      const b = document.createElement('div');
+      b.className = 'bet-cell ' + cls;
+      b.textContent = t;
+      b.dataset.bet = type;
+      outsideRow.appendChild(b);
+    });
+    const spacerR2 = document.createElement('div'); spacerR2.className='spacer'; outsideRow.appendChild(spacerR2);
+
+    // Click handlers
+    numGrid.querySelectorAll('.cell').forEach(cell => {
+      cell.addEventListener('click', () => {
+        document.getElementById('betType').value = 'straight';
+        document.getElementById('numberPick').value = cell.dataset.num;
+        syncFields();
+        calculate();
+      });
+    });
+    zeroCol.querySelectorAll('.cell').forEach(cell => {
+      cell.addEventListener('click', () => {
+        document.getElementById('betType').value = 'straight';
+        document.getElementById('numberPick').value = cell.dataset.num;
+        syncFields();
+        calculate();
+      });
+    });
+    [...dozensRow.querySelectorAll('.bet-cell'), ...outsideRow.querySelectorAll('.bet-cell'), ...colBets.querySelectorAll('.bet-cell')].forEach(b => {
+      b.addEventListener('click', () => {
+        const type = b.dataset.bet;
+        if (!type) return;
+        document.getElementById('betType').value = type;
+        syncFields();
+        calculate();
+      });
+    });
+  }
+
+  function highlight(bet) {
+    document.querySelectorAll('.cell.sel, .bet-cell.sel').forEach(el => el.classList.remove('sel'));
+    if (!bet || bet.error) return;
+    // highlight numbers
+    document.querySelectorAll('[data-num]').forEach(el => {
+      const n = parseInt(el.dataset.num, 10);
+      if (bet.betNumbers.has(n)) el.classList.add('sel');
+    });
+    // highlight outside bet cell if exact match
+    const type = bet.type;
+    if (type && type !== 'straight' && type !== 'custom') {
+      document.querySelectorAll(`[data-bet="${type}"]`).forEach(el => el.classList.add('sel'));
+    }
+  }
+
+  function syncFields() {
+    const type = document.getElementById('betType').value;
+    document.getElementById('numberField').style.display = (type === 'straight') ? 'block' : 'none';
+    document.getElementById('customField').style.display = (type === 'custom') ? 'block' : 'none';
+    // adjust number picker for wheel
+    const wheel = document.getElementById('wheel').value;
+    const numInput = document.getElementById('numberPick');
+    if (wheel === 'american') { numInput.min = 0; numInput.max = 37; document.getElementById('numberHint').textContent = '0 = зеро, 37 = 00 (двойное зеро). Можно нажать на столе.'; }
+    else if (wheel === 'nozero') { numInput.min = 1; numInput.max = 36; document.getElementById('numberHint').textContent = 'На колесе без зеро числа 1–36.'; }
+    else { numInput.min = 0; numInput.max = 36; document.getElementById('numberHint').textContent = '0 = зеро. Можно нажать прямо на число на столе.'; }
+  }
+
+  function simulate(opts) {
+    const { numbers, zeros, betNumbers, payout, amount, bankroll, spins, sessions, strategy, stopLoss, laPartage } = opts;
+    const pockets = numbers.length;
+    const evenMoney = (payout === 1 && betNumbers.size === 18);
+    const stopLevel = stopLoss > 0 ? bankroll * (1 - stopLoss) : -Infinity;
+    const finals = [];
+    let bustedCount = 0;
+    let profitCount = 0;
+    let totalTurnover = 0;
+
+    // Limit sessions for mobile performance
+    const maxSessions = Math.min(sessions, 20000);
+    for (let s = 0; s < maxSessions; s++) {
+      let balance = bankroll;
+      let bet = amount;
+      let busted = false;
+      let turnover = 0;
+      for (let i = 0; i < spins; i++) {
+        if (balance < bet - 1e-9) { busted = true; break; }
+        turnover += bet;
+        const outcome = numbers[Math.floor(Math.random() * pockets)];
+        if (betNumbers.has(outcome)) {
+          balance += bet * payout;
+          bet = amount;
+        } else {
+          if (laPartage && evenMoney && zeros.has(outcome)) {
+            balance -= bet * 0.5;
+          } else {
+            balance -= bet;
+          }
+          if (strategy === 'martingale') {
+            bet = Math.min(bet * 2, bankroll * 1000000); // no hard cap beyond reason; but keep sane
+            // practical cap: can't bet more than balance next loop will handle
+          }
+        }
+        if (stopLoss > 0 && balance <= stopLevel + 1e-9) { break; }
+      }
+      if (balance < amount - 1e-9) busted = true;
+      finals.push(Math.max(balance, 0));
+      totalTurnover += turnover;
+      if (busted) bustedCount++;
+      if (balance > bankroll + 1e-9) profitCount++;
+    }
+    const avg = finals.reduce((a,b)=>a+b,0) / finals.length;
+    return {
+      avg,
+      profitPct: profitCount / finals.length,
+      bustPct: bustedCount / finals.length,
+      avgTurnover: totalTurnover / finals.length,
+      runs: finals.length
+    };
+  }
+
+  function calculate() {
+    syncFields();
+    const bet = getBet();
+    const whereMain = document.getElementById('whereMain');
+    const whereNums = document.getElementById('whereNums');
+    const noteBox = document.getElementById('noteBox');
+
+    if (bet.error) {
+      whereMain.textContent = 'Ошибка';
+      whereNums.textContent = bet.error;
+      highlight(null);
+      return;
+    }
+
+    renderTable();
+    highlight(bet);
+
+    const pockets = bet.numbers.length;
+    const k = bet.betNumbers.size;
+    const chance = k / pockets;
+    const laPartage = document.getElementById('laPartage').checked;
+    const useLa = laPartage && bet.payout === 1 && k === 18 && bet.zeros.size > 0;
+    const ev = useLa ? evLaPartage(k, bet.payout, pockets, bet.zeros.size) : evPerUnit(k, bet.payout, pockets);
+
+    whereMain.textContent = bet.label;
+    const numsList = [...bet.betNumbers].sort((a,b)=>a-b).map(nameOf);
+    let numsText = `Номера (${k}): ${numsList.join(', ')}`;
+    if (useLa) numsText += '  •  действует la partage (при зеро теряется половина).';
+    whereNums.textContent = numsText;
+
+    document.getElementById('statChance').textContent = fmtPct(chance) + ` (${k} из ${pockets})`;
+    document.getElementById('statPayout').textContent = `${bet.payout}:1  (плюс ${fmtMoney(bet.payout * getAmount())} к ставке)`;
+    const evEl = document.getElementById('statEv');
+    evEl.textContent = fmtPct(ev, true) + ' за ставку';
+    evEl.className = 'v ' + (ev >= -0.0001 ? 'good' : 'bad');
+    document.getElementById('statHouse').textContent = fmtPct(-ev) + ' (плюс казино)';
+
+    // Simulation
+    const amount = getAmount();
+    const bankroll = getBankroll();
+    const spins = clampInt('spins', 1, 100000, 100);
+    const sessions = clampInt('sessions', 100, 20000, 5000);
+    const strategy = document.getElementById('strategy').value;
+    const stopLoss = Math.min(99, Math.max(0, parseFloat(document.getElementById('stopLoss').value) || 0)) / 100;
+
+    const sim = simulate({
+      numbers: bet.numbers,
+      zeros: bet.zeros,
+      betNumbers: bet.betNumbers,
+      payout: bet.payout,
+      amount, bankroll, spins, sessions, strategy, stopLoss, laPartage
+    });
+
+    const avgEl = document.getElementById('statAvg');
+    avgEl.textContent = fmtMoney(sim.avg);
+    avgEl.className = 'v ' + (sim.avg >= bankroll - 0.01 ? 'good' : 'warn');
+    document.getElementById('statProb').textContent = fmtPct(sim.profitPct) + ' / ' + fmtPct(sim.bustPct);
+
+    const lossPerSpin = -ev * amount;
+    const expectedLoss = sim.avgTurnover * (-ev);
+    noteBox.innerHTML =
+      `За 1 спин средняя потеря по математике: <b>${fmtMoney(lossPerSpin)}</b> со ставки ${fmtMoney(amount)}. ` +
+      `За сессию (средний оборот ${fmtMoney(sim.avgTurnover)}) ожидаемый убыток ≈ <b>${fmtMoney(expectedLoss)}</b>. ` +
+      `Симуляция: ${sim.runs} сессий. <br><span class="small">Это модель вероятностей, а не способ обыграть казино. Результат ROB RUN на сервере не предсказуем.</span>`;
+  }
+
+  function getAmount() {
+    const v = parseFloat(document.getElementById('amount').value);
+    return (Number.isFinite(v) && v > 0) ? v : 10;
+  }
+  function getBankroll() {
+    const v = parseFloat(document.getElementById('bankroll').value);
+    return (Number.isFinite(v) && v > 0) ? v : 1000;
+  }
+  function clampInt(id, min, max, def) {
+    let v = parseInt(document.getElementById(id).value, 10);
+    if (!Number.isFinite(v)) v = def;
+    v = Math.max(min, Math.min(max, v));
+    document.getElementById(id).value = v;
+    return v;
+  }
+
+  // Events
+  document.getElementById('calcBtn').addEventListener('click', calculate);
+  document.getElementById('betType').addEventListener('change', () => { syncFields(); calculate(); });
+  document.getElementById('wheel').addEventListener('change', () => {
+    syncSpinLimits();
+    renderTable();
+    syncFields();
+    calculate();
+  });
+  ['numberPick','customNums','amount','bankroll','spins','sessions','strategy','stopLoss','laPartage'].forEach(id => {
+    const el = document.getElementById(id);
+    el.addEventListener('change', calculate);
+  });
+
+  // Сервер, быстрый спин и история
+  const serverEl = document.getElementById('server');
+  serverEl.addEventListener('input', updateServerUI);
+  serverEl.addEventListener('change', () => {
+    serverEl.value = currentServer();
+    saveServer();
+    updateServerUI();
+    loadHistory();
+    renderHistory();
+  });
+
+  const spinNumberEl = document.getElementById('spinNumber');
+  spinNumberEl.addEventListener('input', syncSpinColor);
+  spinNumberEl.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); addSpin(); }
+  });
+
+  document.querySelectorAll('#colorRow .color-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const n = parseInt(spinNumberEl.value, 10);
+      const c = btn.dataset.color;
+      state.selectedColor = c;
+      updateColorButtons();
+      if (Number.isFinite(n) && colorOf(n) !== c) {
+        setSpinHint(
+          `Внимание: число ${nameOf(n)} — ${colorName(colorOf(n))}, а выбрано ${colorName(c)}. ` +
+          `При добавлении будет использован фактический цвет.`,
+          true
+        );
+      } else {
+        setSpinHint(`Выбрано: ${colorName(c)}.`, false);
+      }
+    });
+  });
+
+  document.getElementById('addSpinBtn').addEventListener('click', addSpin);
+  document.getElementById('clearHistoryBtn').addEventListener('click', () => {
+    if (!state.history.length) return;
+    if (confirm(`Очистить историю сервера ${currentServer()}?`)) {
+      state.history = [];
+      saveHistory();
+      renderHistory();
+      document.getElementById('spinResult').style.display = 'none';
+    }
+  });
+
+  // Установка как приложение (PWA)
+  let deferredPrompt = null;
+  const installBar = document.getElementById('installBar');
+  const installBtn = document.getElementById('installBtn');
+  const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+
+  if (!isStandalone) installBar.classList.remove('hidden');
+
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferredPrompt = e;
+    installBtn.textContent = 'Установить';
+  });
+
+  installBtn.addEventListener('click', async () => {
+    if (deferredPrompt) {
+      deferredPrompt.prompt();
+      try { await deferredPrompt.userChoice; } catch (e) {}
+      deferredPrompt = null;
+      installBar.classList.add('hidden');
+      return;
+    }
+    const ua = navigator.userAgent;
+    if (/iPhone|iPad|iPod/i.test(ua)) {
+      alert('На iPhone: открой сайт в Safari → кнопка «Поделиться» → «На экран „Домой“».');
+    } else if (/Android/i.test(ua)) {
+      alert('На Android: меню браузера (⋮) → «Установить приложение» или «Добавить на главный экран».');
+    } else {
+      alert('Открой сайт в браузере телефона и выбери «Установить приложение» / «Добавить на главный экран».');
+    }
+  });
+
+  window.addEventListener('appinstalled', () => {
+    installBar.classList.add('hidden');
+    deferredPrompt = null;
+  });
+
+  if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    });
+  }
+
+  // Initial render
+  loadServer();
+  updateServerUI();
+  loadHistory();
+  renderHistory();
+  syncSpinLimits();
+  updateColorButtons();
+  syncFields();
+  calculate();
+})();
+</script>
+</body>
+</html>
