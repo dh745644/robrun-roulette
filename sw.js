@@ -1,4 +1,4 @@
-const CACHE = 'robrun-roulette-v2';
+const CACHE = 'robrun-roulette-v3';
 const ASSETS = [
   './',
   './index.html',
